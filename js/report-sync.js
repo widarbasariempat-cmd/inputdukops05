@@ -63,6 +63,15 @@
         if (status) status.textContent = message;
     }
 
+    function targetOrigin() {
+        return window.location.origin === "null" ? "*" : window.location.origin;
+    }
+
+    function requestReceiverReady() {
+        if (!frame?.contentWindow) return;
+        frame.contentWindow.postMessage({ type: "DUKOPS_REPORT_SYNC_PING" }, targetOrigin());
+    }
+
     function postQueuedReports() {
         if (!receiverReady || !frame?.contentWindow) return;
         readQueue().then((reports) => {
@@ -84,7 +93,7 @@
                 type: "DUKOPS_REPORT_SYNC_IMPORT",
                 id: report.id,
                 report: { id: report.id, blob: report.blob }
-            }, window.location.origin === "null" ? "*" : window.location.origin);
+            }, targetOrigin());
         }).catch((error) => {
             console.error("Gagal membaca antrean sinkronisasi DUKOPS:", error);
             setStatus(`Sinkronisasi gagal: ${error.message}`);
@@ -97,6 +106,7 @@
             blockedReportId = null;
             for (const timer of pending.values()) clearTimeout(timer);
             pending.clear();
+            requestReceiverReady();
         });
     }
 
@@ -151,6 +161,11 @@
             });
             setStatus("Laporan disimpan dan menunggu sinkronisasi ke dokumentasi.");
             postQueuedReports();
+        },
+        retry() {
+            blockedReportId = null;
+            if (receiverReady) postQueuedReports();
+            else requestReceiverReady();
         }
     };
 })();

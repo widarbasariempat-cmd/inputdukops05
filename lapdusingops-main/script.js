@@ -463,13 +463,24 @@ window.addEventListener("message", async (event) => {
   }
 });
 
+let reportDraftReadyForSync = false;
+
+function announceReportSyncReady() {
+  if (window.parent === window || !reportDraftReadyForSync) return;
+  window.parent.postMessage(
+    { type: "DUKOPS_REPORT_SYNC_READY" },
+    window.location.origin === "null" ? "*" : window.location.origin
+  );
+}
+
+window.addEventListener("message", (event) => {
+  if (event.source !== window.parent || event.origin !== window.location.origin) return;
+  if (event.data?.type === "DUKOPS_REPORT_SYNC_PING") announceReportSyncReady();
+});
+
 window.addEventListener("lapdusingops-draft-ready", () => {
-  if (window.parent !== window) {
-    window.parent.postMessage(
-      { type: "DUKOPS_REPORT_SYNC_READY" },
-      window.location.origin === "null" ? "*" : window.location.origin
-    );
-  }
+  reportDraftReadyForSync = true;
+  announceReportSyncReady();
 });
 
 /* ============================================================

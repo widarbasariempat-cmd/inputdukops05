@@ -1,4 +1,4 @@
-const CACHE_NAME = "lapdusingops-shell-v10";
+const CACHE_NAME = "lapdusingops-shell-v11";
 const SHELL_FILES = [
   "./",
   "./index.html",

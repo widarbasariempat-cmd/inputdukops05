@@ -332,6 +332,7 @@
             document.getElementById('reportContent').classList.add('active');
             document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
             document.getElementById('btnReport').classList.add('active');
+            window.DukopsReportSync?.retry();
         }
 
         const origShowDukops = window.showDukops || function() {};
