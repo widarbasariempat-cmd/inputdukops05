@@ -1,5 +1,5 @@
 // sw.js - Service Worker untuk DUKOPS
-const CACHE_NAME = 'dukops-v46';
+const CACHE_NAME = 'dukops-v47';
 
 const urlsToCache = [
     'index.html',
@@ -7,8 +7,6 @@ const urlsToCache = [
     'app.js',
     'thankyou.html',
     'js/indonesian-voice.js',
-    'header/header-background.png',
-    'kamuflase.png',
     'css/main.css',
     'icons/favicon-96x96.png',
     'icons/favicon.svg',
@@ -25,7 +23,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
     event.waitUntil(
         caches.keys().then(cacheNames => Promise.all(
-            cacheNames.map(cacheName => cacheName !== CACHE_NAME ? caches.delete(cacheName) : Promise.resolve())
+            cacheNames.map(cacheName => cacheName.startsWith('dukops-') && cacheName !== CACHE_NAME ? caches.delete(cacheName) : Promise.resolve())
         )).then(() => self.clients.claim())
     );
 });
