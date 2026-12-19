@@ -27,6 +27,11 @@ const currentYear = now.getFullYear();
 const signatureExtensions = ["png", "jpg", "jpeg", "webp"];
 
 let frameData = [];
+Object.defineProperty(window, "frameData", {
+  configurable: true,
+  get: () => frameData,
+  set: (value) => { frameData = value; }
+});
 let currentMonthIndex = now.getMonth();
 let currentYearValue = currentYear;
 let currentVillage = "";
@@ -364,6 +369,109 @@ async function handleFrameZip(frameIndex, zipFile) {
   }
 }
 
+async function importDukopsReport(report) {
+  if (!report || typeof report.id !== "string" || !(report.blob instanceof Blob)) {
+    throw new Error("Data sinkronisasi DUKOPS tidak valid.");
+  }
+  if (frameData.some((item) => item?.sourceId === report.id)) {
+    await window.DraftManager.save();
+    return { duplicate: true };
+  }
+
+  const archive = await window.ZipImageReader.readReportArchive(report.blob);
+  const image = [...(archive.images || [])].sort((a, b) =>
+    a.path.localeCompare(b.path, "id", { numeric: true, sensitivity: "base" })
+  )[0];
+  if (!image) throw new Error("Arsip DUKOPS tidak berisi foto.");
+
+  let meta = null;
+  for (const entry of archive.json || []) {
+    try {
+      const parsed = JSON.parse(String(entry.text || "").replace(/^\uFEFF/, ""));
+      if (Array.isArray(parsed) && parsed.length) {
+        const row = parsed[0];
+        meta = {
+          koordinat: String(row.koordinat || "").trim(),
+          nama_desa: String(row.nama_desa || row.desa || row.village || "").trim(),
+          tanggal: String(row.tanggal || "").trim(),
+          waktu: String(row.waktu || "").trim()
+        };
+        break;
+      }
+    } catch (error) {
+      console.warn("Metadata JSON laporan DUKOPS tidak dapat dibaca:", error);
+    }
+  }
+
+  const textItems = (archive.texts || []).flatMap((entry) => parseTxtToItems(entry.text));
+  if (textItems.length !== 1) {
+    throw new Error("Arsip DUKOPS harus berisi tepat satu tanggal dan narasi.");
+  }
+  const txtLine = { date: textItems[0].date, narrative: textItems[0].narrative };
+  const parsedDate = textItems[0].parsedDate || parseDateFlexible(meta?.tanggal);
+  if (!parsedDate) throw new Error("Tanggal laporan DUKOPS tidak valid.");
+
+  const village = normalizeVillageName(meta?.nama_desa || inferVillageFromNarrative(txtLine.narrative));
+  if (!village) throw new Error("Nama desa tidak ditemukan pada laporan DUKOPS.");
+
+  const occupied = frameData.filter((item) => item && (item.photoBlob || item.txtLine));
+  if (occupied.length >= 9) throw new Error("Semua 9 slot sudah terisi. Simpan atau kosongkan draf sebelum menambah laporan.");
+  for (const item of occupied) {
+    const itemDate = getFrameDate(item);
+    const itemVillage = normalizeVillageName(item.meta?.nama_desa || inferVillageFromNarrative(item.txtLine?.narrative));
+    if (itemDate && (itemDate.getFullYear() !== parsedDate.getFullYear() || itemDate.getMonth() !== parsedDate.getMonth())) {
+      throw new Error("Laporan harus berada pada bulan yang sama. Cetak atau kosongkan draf bulan sebelumnya terlebih dahulu.");
+    }
+    if (itemVillage && itemVillage !== village) {
+      throw new Error("Satu dokumen hanya dapat memuat laporan dari satu desa/kelurahan.");
+    }
+  }
+
+  const emptyIndex = frameData.findIndex((item) => !item || (!item.photoBlob && !item.txtLine));
+  if (emptyIndex < 0) throw new Error("Tidak ada slot dokumentasi yang tersedia.");
+  frameData[emptyIndex] = { photoBlob: image.blob, meta, txtLine, sourceId: report.id };
+  if (meta) applyMetaToFilters(meta);
+  else {
+    currentMonthIndex = parsedDate.getMonth();
+    currentYearValue = parsedDate.getFullYear();
+    applyVillageToReport(village);
+    updateReportPeriod();
+  }
+  sortFramesByDate();
+  await window.DraftManager.save();
+  return { duplicate: false };
+}
+
+window.importDukopsReport = importDukopsReport;
+
+window.addEventListener("message", async (event) => {
+  if (event.source !== window.parent || event.origin !== window.location.origin) return;
+  if (event.data?.type !== "DUKOPS_REPORT_SYNC_IMPORT") return;
+
+  const reply = (result) => window.parent.postMessage({
+    type: "DUKOPS_REPORT_SYNC_ACK",
+    id: event.data.id,
+    ...result
+  }, window.location.origin === "null" ? "*" : window.location.origin);
+
+  try {
+    const result = await importDukopsReport(event.data.report);
+    reply({ ok: true, duplicate: result.duplicate });
+  } catch (error) {
+    console.error("Sinkronisasi laporan DUKOPS gagal:", error);
+    reply({ ok: false, error: error.message });
+  }
+});
+
+window.addEventListener("lapdusingops-draft-ready", () => {
+  if (window.parent !== window) {
+    window.parent.postMessage(
+      { type: "DUKOPS_REPORT_SYNC_READY" },
+      window.location.origin === "null" ? "*" : window.location.origin
+    );
+  }
+});
+
 /* ============================================================
  * HANDLE UPLOAD 1 FILE TXT → MASUK KE URAIAN KEGIATAN
  * ============================================================ */
@@ -690,6 +798,7 @@ initFrameInputs();
  * ============================================================ */
 const uploadTxtButton = document.getElementById("upload-txt-button");
 const txtFileInput = document.getElementById("txt-file-input");
+const clearDraftButton = document.getElementById("clear-draft-button");
 
 if (uploadTxtButton && txtFileInput) {
   uploadTxtButton.addEventListener("click", () => txtFileInput.click());
@@ -697,6 +806,42 @@ if (uploadTxtButton && txtFileInput) {
     const file = e.target.files && e.target.files[0];
     if (file) await handleTxtFile(file);
     e.target.value = "";
+  });
+}
+
+if (clearDraftButton) {
+  clearDraftButton.addEventListener("click", async () => {
+    const confirmed = window.confirm("Hapus semua foto, narasi, dan rincian draf ini? Cetak atau simpan dokumen terlebih dahulu jika masih diperlukan.");
+    if (!confirmed) return;
+
+    try {
+      await window.DraftManager.clear();
+      frameData = Array.from({ length: 9 }, () => null);
+      window.photoMetadataByNumber?.clear();
+      currentVillage = "";
+      currentMonthIndex = now.getMonth();
+      currentYearValue = currentYear;
+      const rows = Array.from(budgetDocument.querySelectorAll(".budget-table tbody tr"));
+      rows.forEach((row, index) => {
+        row.cells[0].textContent = `${index + 1}.`;
+        row.cells[1].textContent = "";
+        row.cells[2].textContent = "";
+        row.cells[3].textContent = "Rp. 100.000,-";
+        row.cells[4].textContent = "Kegiatan berjalan dengan tertib, aman dan lancar.";
+      });
+      updateReportPeriod();
+      updateBabinsa();
+      renderAllFramesToDOM();
+      if (window.parent !== window) {
+        window.parent.postMessage(
+          { type: "DUKOPS_REPORT_SYNC_READY" },
+          window.location.origin === "null" ? "*" : window.location.origin
+        );
+      }
+    } catch (error) {
+      console.error("Gagal memulai draf dokumentasi baru:", error);
+      alert(`Draf tidak dapat dibersihkan: ${error.message}`);
+    }
   });
 }
 

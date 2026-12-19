@@ -885,6 +885,19 @@ async function processSubmission() {
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 
+        try {
+            const syncId = `dukops:${namaDesa.toLocaleLowerCase('id-ID')}:${year}-${monthNum}-${day}`;
+            await window.DukopsReportSync.enqueue({
+                id: syncId,
+                village: namaDesa,
+                date: `${year}-${monthNum}-${day}`,
+                blob: content
+            });
+        } catch (syncError) {
+            console.error('Gagal mengantrekan sinkronisasi dokumentasi:', syncError);
+            showNotification(`Laporan tersimpan, tetapi belum tersinkron ke dokumentasi: ${syncError.message}`, "warning");
+        }
+
         const driveUploaded = await uploadToGoogleDrive(content, zipFileNameForDownload, selectedDesa, date);
 
         if (driveUploaded) {

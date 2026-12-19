@@ -1,5 +1,5 @@
 // sw.js - Service Worker untuk DUKOPS
-const CACHE_NAME = 'dukops-v48';
+const CACHE_NAME = 'dukops-v50';
 
 const urlsToCache = [
     'index.html',
@@ -8,6 +8,7 @@ const urlsToCache = [
     'html2canvas.min.js',
     'thankyou.html',
     'js/indonesian-voice.js',
+    'js/report-sync.js',
     'css/main.css',
     'icons/favicon-96x96.png',
     'icons/favicon.svg',
