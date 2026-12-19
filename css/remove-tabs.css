@@ -1,0 +1,5 @@
+/* Hide the ABSEN and PATROLI navigation entries without changing their scripts. */
+#btnAbsen,
+.nav-buttons .nav-action-buttons .nav-btn-patroli {
+    display: none !important;
+}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#10213a">
+  <title>Aktivasi DUKOPS</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #071321; color: #fff; font: 16px Arial, sans-serif; }
+    main { width: min(440px, 100%); padding: 28px; border: 1px solid #7daeff; border-radius: 18px; background: #10213a; box-shadow: 0 20px 60px #0008; }
+    h1 { margin: 0 0 12px; color: #f4d878; font-size: 24px; }
+    p { color: #e3eaf5; line-height: 1.55; }
+    label { display: block; margin: 18px 0 8px; }
+    input { width: 100%; padding: 13px; border: 1px solid #7daeff; border-radius: 9px; background: #081629; color: #fff; font-size: 16px; }
+    button { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 9px; background: #2e7d32; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; }
+    #message { min-height: 22px; color: #ff8a80; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Aktivasi Aplikasi</h1>
+    <p>The application has expired. Enter an activation key to unlock it on this device and in this browser.</p>
+    <form id="activationForm">
+      <label for="renewalKey">Activation key
+
+</label>
+      <input id="renewalKey" type="password" autocomplete="off" required autofocus>
+      <p id="message" role="alert" aria-live="polite"></p>
+      <button type="submit">Activate and open the application
+
+</button>
+    </form>
+  </main>
+  <script>
+    (() => {
+      // Keep in sync with the activation check in index.html.
+      const renewalKey = 'DUKOPS-RESET-2026';
+      const storageKey = 'dukopsLicenseRenewed';
+      const message = document.getElementById('message');
+      const input = document.getElementById('renewalKey');
+      document.getElementById('activationForm').addEventListener('submit', event => {
+        event.preventDefault();
+        if ((input.value || '').trim().toUpperCase() !== renewalKey) {
+          message.textContent = 'Kunci aktivasi tidak valid. Silakan coba lagi.';
+          input.focus();
+          return;
+        }
+        try {
+          localStorage.setItem(storageKey, renewalKey);
+          window.location.replace('./index.html?activated=' + Date.now());
+        } catch (error) {
+          message.textContent = 'Aktivasi tidak dapat disimpan. Aktifkan penyimpanan browser lalu coba lagi.';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
