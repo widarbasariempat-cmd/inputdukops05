@@ -56,6 +56,15 @@
       tx.onerror    = () => rej(tx.error);
     });
   }
+  async function idbClear() {
+    const db = await openDB();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).clear();
+      tx.oncomplete = () => res();
+      tx.onerror    = () => rej(tx.error);
+    });
+  }
 
   const qs  = (s) => document.querySelector(s);
   const qsa = (s) => Array.from(document.querySelectorAll(s));
@@ -125,9 +134,13 @@
           type: it.photoBlob?.type || "image/jpeg",
           meta: it.meta || null,
           txtLine: it.txtLine || null,
+          sourceId: it.sourceId || null,
           savedAt: Date.now()
         });
-      } catch (e) { console.warn("[draft] foto " + (i + 1) + " gagal:", e); }
+      } catch (e) {
+        console.error("[draft] foto " + (i + 1) + " gagal:", e);
+        throw e;
+      }
     }
   }
 
@@ -136,13 +149,18 @@
       const draft = collectDraft();
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
       await persistPhotosToIDB();
-    } catch (e) { console.warn("[draft] simpan gagal:", e.message); }
+    } catch (e) {
+      console.error("[draft] simpan gagal:", e);
+      throw e;
+    }
   }
 
   function scheduleSave() {
     if (isRestoring) return;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(saveNow, SAVE_DELAY);
+    saveTimer = setTimeout(() => {
+      saveNow().catch((error) => console.error("[draft] simpan terjadwal gagal:", error));
+    }, SAVE_DELAY);
   }
 
   function restoreFormFields(draft) {
@@ -230,7 +248,12 @@
         frame.classList.add("has-image");
       }
 
-      window.frameData[idx] = { photoBlob: blob, meta: rec.meta || null, txtLine: rec.txtLine || null };
+      window.frameData[idx] = {
+        photoBlob: blob,
+        meta: rec.meta || null,
+        txtLine: rec.txtLine || null,
+        sourceId: rec.sourceId || null
+      };
       const village = rec.meta?.nama_desa || window.inferVillageFromNarrative?.(rec.txtLine?.narrative);
       if (village) restoredVillages.add(village);
       if (rec.txtLine && typeof window.updateBudgetRow === "function") {
@@ -280,6 +303,12 @@
     return false;
   }
 
+  async function clearDraft() {
+    clearTimeout(saveTimer);
+    await idbClear();
+    localStorage.removeItem(DRAFT_KEY);
+  }
+
   function attachListeners() {
     qsa('#budget-document .budget-table td[contenteditable="true"]').forEach((cell) => {
       cell.addEventListener("input", scheduleSave);
@@ -311,6 +340,7 @@
     setTimeout(async () => {
       attachListeners();
       await restoreDraft();
+      window.dispatchEvent(new Event("lapdusingops-draft-ready"));
     }, 600);
   }
 
@@ -320,6 +350,7 @@
   window.DraftManager = {
     save: saveNow,
     restore: restoreDraft,
+    clear: clearDraft,
     get: () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { return null; } }
   };
 })();
