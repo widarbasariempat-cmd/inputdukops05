@@ -912,9 +912,15 @@ if (printButton) {
 
     const proceedPrint = () => {
       const safeVillageName = (currentVillage || "desa").replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-");
-      const villageNumber = (window.reportData.villageReportNumberByVillage || {})[currentVillage] || "";
+      const villageCode =
+        window.KODE_DESA?.[currentVillage]?.B ||
+        (window.reportData.villageCodeByVillage || {})[currentVillage] ||
+        "B";
+      const monthName = monthNames[Number(currentMonthIndex)] ||
+        monthNames[now.getMonth()];
       originalDocumentTitle = document.title;
-      document.title = `${villageNumber ? villageNumber + ". " : ""}A-B ${safeVillageName} ${monthNames[Number(currentMonthIndex)].toLocaleLowerCase("id-ID")} ${currentYearValue}`.trim();
+      document.title =
+        `${villageCode}-${safeVillageName}_${monthName}_${currentYearValue}`.trim();
       document.body.classList.remove("printing-a", "printing-b", "printing-both");
       document.body.classList.add("printing-both");
       document.body.insertBefore(budgetDocument, reportDocument);
