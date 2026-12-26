@@ -1,379 +1,223 @@
 <!DOCTYPE html>
 <html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="robots" content="noindex, nofollow">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="DUKOPS">
-    <title>SISTEM PELAPORAN DUKOPS BABINSA</title>
-    <meta name="theme-color" content="#0a1a3a">
-
-    <link rel="icon" type="image/x-icon" href="icons/favicon.ico" />
-    <link rel="icon" type="image/png" href="icons/favicon-96x96.png" sizes="96x96" />
-    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-    <script>
-        (function () {
-            if (window.location.protocol !== 'file:') {
-                const link = document.createElement('link');
-                link.rel = 'manifest';
-                link.href = 'site.webmanifest';
-                document.head.appendChild(link);
-            }
-        })();
-    </script>
-
-    <!-- Library eksternal -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="html2canvas.min.js"></script>
-
-    <!-- CSS MODULAR -->
-    <link rel="stylesheet" href="css/main.css">
-    <!-- Sembunyikan tooltip indikator Supabase -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#245c3b" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <title>Dokumentasi Kegiatan Babinsa</title>
+    <link rel="stylesheet" href="styles.css" />
     <style>
-        .indicator-tooltip { display: none !important; }
-
-        /* Gaya untuk tab CanvasPRO dengan iframe */
-        #canvasproContent {
-            display: none;
-            padding: 0;
-            background: #0f1b2f;
-            border-radius: 12px;
-            margin-top: 10px;
-            height: 80vh;
-            overflow: hidden;
-        }
-        #canvasproContent.active { display: block; }
-        #canvasproContent iframe {
-            width: 100%; height: 100%; border: none;
-            border-radius: 12px; background: #1a2744;
-        }
-        @media (max-width: 600px) { #canvasproContent { height: 70vh; } }
-        #reportContent {
-            display: none;
-            padding: 10px;
-            background: #f4f6f7;
-            border-radius: 12px;
-            margin-top: 10px;
-            height: 82vh;
-            overflow: hidden;
-        }
-        #reportContent.active { display: block; }
-        #reportContent iframe {
-            width: 100%; height: calc(100% - 34px); border: none;
-            border-radius: 8px; background: #fff;
-        }
-        #reportSyncStatus { margin: 0 0 8px; color: #193b2b; font-size: 13px; }
-        @media (max-width: 600px) { #reportContent { height: 72vh; padding: 6px; } }
-
-        .app-banner { width: 100%; margin: 0 0 8px; overflow: hidden; border-radius: 6px; }
-        .app-banner img { display: block; width: 100%; height: 52px; object-fit: fill; }
-        .app-banner + .nav-buttons { margin-top: 0 !important; }
-
-        .village-start-screen .splash-content {
-            width: 92vw; max-width: 430px; width: min(92vw, 430px);
-            padding: 34px 20px 24px; box-sizing: border-box;
-            background-image: linear-gradient(rgba(11, 22, 10, 0.78), rgba(11, 22, 10, 0.88)), url('kamuflase.png');
-            background-size: cover; background-position: center;
-            border: 1px solid rgba(135, 187, 255, 0.7); border-radius: 22px;
-            box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55);
-        }
-        .village-start-screen { background: rgba(5, 15, 30, 0.68); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
-        .village-start-screen .startup-logo {
-            display: block; width: 72vw; max-width: 220px; width: min(220px, 72vw);
-            height: auto; max-height: 150px; object-fit: contain; margin: 0 auto 28px;
-        }
-        .village-start-screen .startup-title {
-            margin: 0 0 6px; color: #f4d878; font-size: clamp(22px, 7vw, 40px);
-            font-weight: 800; letter-spacing: clamp(1px, 0.8vw, 3px); line-height: 1.15;
-            text-shadow: 1px 1px 0 #b18428, 2px 2px 0 #8a651e, 3px 3px 0 #634714,
-                4px 5px 0 rgba(28, 24, 10, 0.8), 0 8px 14px rgba(0, 0, 0, 0.65);
-        }
-        .village-start-screen .startup-title span { display: block; white-space: nowrap; }
-        .village-start-screen .startup-branch {
-            display: table; margin: 0 auto 18px; padding: 3px 12px;
-            border-top: 1px solid rgba(244, 216, 120, 0.8); border-bottom: 1px solid rgba(244, 216, 120, 0.8);
-            color: #f2f4ed; font-size: 13px; font-weight: 800; letter-spacing: 5px; line-height: 1.3;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
-        }
-        .village-start-screen select {
-            width: 100% !important; min-height: 54px; padding: 10px 42px 10px 16px !important;
-            border-radius: 40px !important; border: 1px solid rgba(191, 220, 255, 0.8) !important;
-            background: linear-gradient(110deg, #4d96ff, #21469d) !important; color: #ffffff !important;
-            font-size: 16px !important; font-size: clamp(15px, 2.8vw, 20px) !important;
-            font-weight: 500 !important; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis;
-            box-shadow: 0 12px 22px rgba(32, 102, 224, 0.3); text-align: left;
-        }
-        .village-start-screen .splash-kodim-center {
-            margin-top: 30px; color: #d9e6f5; font-size: 12px; font-weight: 600;
-            width: 100%; overflow: hidden; white-space: nowrap; line-height: 20px; height: 20px;
-        }
-        .datetime-picker-area input[type="datetime-local"] {
-            color: transparent !important; color-scheme: dark; background: #183b24 !important;
-            border: 2px solid #4caf50 !important; box-shadow: none !important;
-        }
-        .datetime-picker-area input[type="datetime-local"]:focus {
-            border-color: #81c784 !important; box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.2) !important;
-        }
-        .datetime-picker-area .datetime-input-display { color: #e6ffe6; }
-        .running-text span {
-            display: inline-block; padding-left: 100%; white-space: nowrap !important;
-            animation-name: runningText !important; animation-duration: 12s !important;
-            animation-timing-function: linear !important; animation-iteration-count: infinite !important;
-            animation-fill-mode: both !important;
-        }
-        @keyframes runningText { from { transform: translateX(0); } to { transform: translateX(-100%); } }
-        .startup-dashboard { filter: blur(7px); transform: scale(1.015); pointer-events: none; }
-        .datetime-picker-area { position: relative; }
-        .datetime-input-shell { position: relative; margin-top: 4px; }
-        .datetime-picker-area input[type="datetime-local"] { color: transparent !important; caret-color: transparent; margin-top: 0; }
-        .datetime-picker-area input[type="datetime-local"]::-webkit-calendar-picker-indicator { display: none; }
-        .datetime-input-display {
-            position: absolute; top: 0; right: 10px; bottom: 0; left: 10px; inset: 0 10px;
-            display: flex; align-items: center; color: #ffffff; font-size: 12px; font-weight: 600;
-            letter-spacing: -0.2px; line-height: 1; white-space: nowrap; overflow: hidden;
-            pointer-events: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-        }
-        @media (max-width: 480px) {
-            .village-start-screen .splash-content { width: 92vw; max-height: calc(100vh - 16px); padding: 28px 18px 20px; overflow-y: auto; }
-            .datetime-input-display { font-size: 11px; }
-        }
-        @media (max-width: 360px) {
-            .village-start-screen .splash-content { padding: 24px 16px 18px; }
-            .datetime-input-display { font-size: 10px; }
-        }
-        @supports (font-size: 3.6cqw) {
-            .datetime-input-shell { container-type: inline-size; }
-            .datetime-input-display { font-size: clamp(10px, 3.6cqw, 14px); }
-        }
+      #report-type { display: none !important; }
+      #budget-document[hidden] { display: block !important; }
+      #draft-indicator, #pwa-install-button, #pwa-update-button, .pwa-control { display: none !important; }
+      .date-controls:empty { display: none !important; }
+      #upload-lampiran-button, #upload-attachments-button { display: none !important; }
+      #upload-txt-button { position: fixed; right: 24px; bottom: 78px; z-index: 9999; }
     </style>
-</head>
-<body>
-    <div id="supabaseIndicator" class="supabase-indicator indicator-checking" title="Status Koneksi Supabase">
-        <div class="indicator-dot"></div><span class="indicator-tooltip"></span>
-    </div>
 
-    <div id="splashScreen" class="splash-container-modern village-start-screen">
-        <div class="splash-content">
-            <h1 class="startup-title"><span>KORAMIL 05</span><span>SUKASADA</span></h1>
-            <div class="startup-branch" aria-label="TNI-AD">TNI-AD</div>
-            <img class="startup-logo" src="logo/logo-1.png" alt="Logo DUKOPS BABINSA">
-            <select id="startupDesa"><option value="">Memuat daftar wilayah...</option></select>
-            <div class="startup-actions">
-                <button id="startupContinue" class="startup-button startup-button-continue" type="button" onclick="continueToDashboard()"><i class="fas fa-arrow-right"></i> Lanjut</button>
-                <button id="startupExit" class="startup-button startup-button-exit" type="button" onclick="exitApp()"><i class="fas fa-right-from-bracket"></i> Keluar Aplikasi</button>
-            </div>
-            <div class="splash-kodim-center running-text" aria-label="Informasi aplikasi"><span id="runningTextContent">Sistem Pelaporan Digitalisasi Babinsa</span></div>
-            <div class="splash-army"></div>
-        </div>
-    </div>
-
-    <div id="appContainer" class="container startup-dashboard" style="display: block; opacity: 1;">
-        <button id="installButton" style="display:none;"><i class="fas fa-download"></i> Install App</button>
-        <div class="app-banner"><img src="header/header-background.png" alt="Koramil 1609-05/Sukasada"></div>
-        <div class="nav-buttons">
-            <div class="nav-tab-buttons">
-                <button class="nav-btn nav-btn-dukops active" id="btnDukops" onclick="showDukops()">DUKOPS</button>
-                <button class="nav-btn nav-btn-hanpangan" id="btnHanpangan" onclick="showHanpangan()">PIKET</button>
-                <button class="nav-btn nav-btn-canvaspro" id="btnCanvaspro" onclick="showCanvaspro()">CanvasPRO</button>
-                <button class="nav-btn nav-btn-report" id="btnReport" onclick="showReportApp()">LAPORAN</button>
-                <a class="nav-btn nav-btn-kalenderbali" href="https://kalenderbali.org/" target="_blank" rel="noopener noreferrer" aria-label="Buka Kalender Bali di tab baru"><i class="fas fa-calendar-days" aria-hidden="true"></i>Kalender Bali</a>
-            </div>
-        </div>
-
-        <div id="dukopsContent">
-            <div style="width:100%; margin:0 auto;">
-                <div id="dashboardDesaSelection" style="display:none;">
-                    <label id="labelPilihDesa"><i class="fas fa-city"></i> Pilih Desa/Kelurahan:</label>
-                    <div class="select-wrapper" style="position:relative;">
-                        <select id="selectDesa" onchange="loadSelectedDesa()"><option value="">--Pilih desa/Kelurahan--</option></select>
-                    </div>
-                </div>
-                <div id="loadingDesa" style="display:none;"><i class="fas fa-spinner fa-spin"></i> Memuat...</div>
-                <div class="previewBox" id="previewDesa" style="display:none;"></div>
-                <label id="labelKoordinat" style="display:none;"><i class="fas fa-map-pin"></i> Koordinat:</label>
-                <div id="loadingKoordinat" style="display:none;"><i class="fas fa-spinner fa-spin"></i> Memuat koordinat...</div>
-                <div class="previewBox" id="previewKordinat"><span style="color:#6a7a8a;">Pilih desa/Kelurahan untuk melihat koordinat</span></div>
-                <div class="datetime-picker-area" role="button" tabindex="0" onclick="openDatePicker(event)" onkeydown="if (event.key === 'Enter' || event.key === ' ') openDatePicker(event)">
-                    <div class="datetime-input-shell"><input type="datetime-local" id="tanggalWaktu" onchange="updateDatePreview()"><span id="tanggalWaktuDisplay" class="datetime-input-display">INPUT TANGGAL</span></div>
-                </div>
-                <div class="file-input-wrapper">
-                    <input type="file" id="gambar" accept="image/*" onchange="previewImage()">
-                    <label class="file-input-button" for="gambar"><i class="fas fa-folder-open"></i> Pilih Foto</label>
-                </div>
-                <canvas id="canvas" style="display:none;" aria-label="Preview foto kegiatan"></canvas>
-                <label id="labelNarasiKegiatan">Kegiatan: Babinsa</label>
-                <div class="narasi-wrapper"><textarea id="narasi" class="auto-height-textarea" rows="6" oninput="checkInputCompletion(); autoResizeNarasi()"></textarea></div>
-                <div class="action-buttons"><button id="submitBtn" onclick="processSubmission()" disabled><i class="fas fa-download"></i> KIRIM</button></div>
-                <section id="driveReportPanel" class="drive-report-panel" aria-live="polite">
-                    <div class="drive-report-counter"><span><i class="fas fa-cloud-arrow-up" aria-hidden="true"></i> Jumlah terkirim</span><strong id="driveReportCount">0</strong></div>
-                    <div class="drive-report-log"><h3><i class="fas fa-file-zipper" aria-hidden="true"></i> File Terkirim :</h3><ul id="driveReportLog"><li class="drive-report-empty">Pilih desa/kelurahan dan tanggal untuk melihat file terkirim.</li></ul></div>
-                </section>
-                <div id="attendancePanel" style="display: none;">
-                    <div class="attendance-header"><button onclick="hideAttendance()" class="btn-close-3d btn-compact">TUTUP</button></div>
-                    <div class="attendance-filters"><span class="attendance-selected-desa" id="attendanceSelectedDesa">Desa dipilih: <span id="attendanceSelectedDesaName">Silahkan Pilih Desa</span></span><div class="month-picker-area" id="attendanceMonthPicker" tabindex="0" role="button"><input type="month" id="attendanceMonthFilter" onchange="loadAttendanceData()"></div></div>
-                    <div id="attendanceLoading" style="display: none; text-align: center; padding: 20px;"><i class="fas fa-spinner fa-spin"></i> 🪖 Tunggu..laporan akan di tampilkan</div>
-                    <div id="attendanceSummary" class="attendance-summary" style="display: none;"><div class="summary-row"><span>Total Laporan:</span><span id="totalReports">0</span></div><div class="summary-row"><span>Total Desa:</span><span id="totalDesa">0</span></div><div class="summary-row"><span>Pencapaian Target:</span><span id="targetStatus">0%</span></div></div>
-                    <div id="attendanceList" style="max-height: 400px; overflow-y: auto;"></div>
-                </div>
-            </div>
-        </div>
-
-        <div id="absenContent" style="display: none;"><div class="absen-card"><div class="absen-filter-row"><div class="form-group"><label>📅 TAHUN</label><select id="absenTahunSelect"><option>Memuat...</option></select></div><div class="form-group"><label>📆 BULAN</label><select id="absenBulanSelect" disabled><option>Pilih tahun</option></select></div></div></div><div id="absenResultContainer"></div><div class="absen-info-text">✨ Mangsatria@2026</div></div>
-        <div id="hanpanganContent" style="display: none; background-color: #263a24; min-height: 100vh; width: 100%;"><iframe src="https://sukasada05.github.io/Hanpangan/" title="PIKET" style="width:100%; height:100vh; border:none; display:block;"></iframe></div>
-        <div id="canvasproContent"><iframe src="https://canvaspro.sukasada1609-05.workers.dev/" title="CanvasPRO 2.1" allow="clipboard-read; clipboard-write"></iframe></div>
-        <div id="reportContent">
-            <p id="reportSyncStatus" role="status">Data laporan DUKOPS akan disinkronkan ke 9 slot berdasarkan tanggal.</p>
-            <iframe id="reportAppFrame" src="lapdusingops-main/index.html" title="Dokumentasi kegiatan DUKOPS" loading="eager"></iframe>
-        </div>
-    </div>
-
-    <div id="absenScreenshotArea" style="position: fixed; left: -9999px; top: 0; width: 500px; background: white;"></div>
-    <script src="js/indonesian-voice.js"></script>
-    <script src="js/report-sync.js"></script>
-    <script src="app.js"></script>
     <script>
-        // License gate: access requires a renewal key after December 31, 2026.
-        (function () {
-            const expiryDate = new Date(2027, 0, 1);
-            const renewalKey = 'DUKOPS-RESET-2026';
-            const storageKey = 'dukopsLicenseRenewed';
-            const isExpired = () => {
-                const now = new Date();
-                return new Date(now.getFullYear(), now.getMonth(), now.getDate()) >= expiryDate;
-            };
-            const hasRenewal = () => {
-                try { return localStorage.getItem(storageKey) === renewalKey; }
-                catch (error) { return false; }
-            };
-            let gate = null;
+      window.KODE_DESA = {
+        "Ambengan":     { A: "A",   B: "B"   },
+        "Pegayaman":    { A: "A1",  B: "B1"  },
+        "Gitgit":       { A: "A2",  B: "B2"  },
+        "Tegallinggah": { A: "A3",  B: "B3"  },
+        "Panji":        { A: "A4",  B: "B4"  },
+        "Sukasada":     { A: "A5",  B: "B5"  },
+        "Wanagiri":     { A: "A6",  B: "B6"  },
+        "Selat":        { A: "A7",  B: "B7"  },
+        "Kayu Putih":   { A: "A8",  B: "B8"  },
+        "Padang Bulia": { A: "A9",  B: "B9"  },
+        "Pancasari":    { A: "A10", B: "B10" },
+        "Silangjana":   { A: "A11", B: "B11" },
+        "Panji Anom":   { A: "A12", B: "B12" },
+        "Pegadungan":   { A: "A13", B: "B13" },
+        "Sambangan":    { A: "A14", B: "B14" }
+      };
 
-            function showLicenseGate() {
-                if (gate || !isExpired() || hasRenewal()) return;
-                gate = document.createElement('div');
-                gate.id = 'dukopsLicenseGate';
-                gate.setAttribute('role', 'dialog');
-                gate.setAttribute('aria-modal', 'true');
-                gate.setAttribute('aria-labelledby', 'licenseGateTitle');
-                gate.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,10,22,.96);font-family:Arial,sans-serif;';
-                gate.innerHTML = '<div style="width:min(440px,100%);box-sizing:border-box;padding:28px;border:1px solid #7daeff;border-radius:18px;background:#10213a;color:#fff;text-align:center;box-shadow:0 20px 60px #0009">' +
-                    '<h2 id="licenseGateTitle" style="margin:0 0 12px;color:#f4d878">Application License Expired</h2>' +
-                    '<p style="line-height:1.55;color:#e3eaf5">This application license expired on December 31, 2026. Enter a valid renewal key to reopen DUKOPS.</p>' +
-                    '<label for="licenseRenewalKey" style="display:block;margin:18px 0 8px;text-align:left">Renewal key</label>' +
-                    '<input id="licenseRenewalKey" type="password" autocomplete="off" style="box-sizing:border-box;width:100%;padding:13px;border:1px solid #7daeff;border-radius:9px;background:#071426;color:#fff;font-size:16px">' +
-                    '<p id="licenseGateError" role="alert" style="min-height:20px;color:#ff8a80"></p>' +
-                    '<button id="licenseRenewalSubmit" type="button" style="width:100%;padding:13px;border:0;border-radius:9px;background:#2e7d32;color:#fff;font-size:16px;font-weight:bold;cursor:pointer">Activate and Continue</button>' +
-                    '</div>';
-                document.body.appendChild(gate);
-                const input = gate.querySelector('#licenseRenewalKey');
-                const errorMessage = gate.querySelector('#licenseGateError');
-                const activate = () => {
-                    if ((input.value || '').trim().toUpperCase() !== renewalKey) {
-                        errorMessage.textContent = 'Invalid renewal key. Please try again.';
-                        input.focus();
-                        return;
-                    }
-                    try { localStorage.setItem(storageKey, renewalKey); }
-                    catch (error) {
-                        errorMessage.textContent = 'Could not save activation on this device. Enable browser storage and try again.';
-                        return;
-                    }
-                    gate.remove();
-                    gate = null;
-                };
-                gate.querySelector('#licenseRenewalSubmit').addEventListener('click', activate);
-                input.addEventListener('keydown', event => { if (event.key === 'Enter') activate(); });
-                input.focus();
-            }
+      window.applyVillage = function (village) {
+        if (!village) return;
+        const kode = window.KODE_DESA[village];
+        const finalKode = kode || { A: "A", B: "B" };
 
-            const originalContinue = window.continueToDashboard;
-            window.continueToDashboard = async function (...args) {
-                if (isExpired() && !hasRenewal()) {
-                    showLicenseGate();
-                    return;
-                }
-                if (typeof originalContinue === 'function') return originalContinue.apply(this, args);
-            };
+        const elB = document.getElementById("attachment-code");
+        if (elB) elB.textContent = finalKode.B;
 
-            if (isExpired() && !hasRenewal()) showLicenseGate();
-        })();
+        document.querySelectorAll(".budget-attachment-code").forEach((el) => {
+          el.textContent = finalKode.A;
+        });
+        document.querySelectorAll(".signature-village").forEach((el) => {
+          el.textContent = village;
+        });
+      };
 
-        // Ensure desa list loads after app.js is available
-        (function(){
-            try {
-                const run = () => { try { if (typeof loadDesaList === 'function') loadDesaList().catch(()=>{}); } catch(e){} };
-                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else setTimeout(run, 50);
-                try { window.addEventListener('focus', run); document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') run(); }); } catch(e) {}
-            } catch (e) {}
-        })();
-
-        function showCanvaspro() {
-            document.getElementById('dukopsContent').style.display = 'none';
-            document.getElementById('absenContent').style.display = 'none';
-            document.getElementById('hanpanganContent').style.display = 'none';
-            document.getElementById('reportContent').style.display = 'none';
-            document.getElementById('canvasproContent').style.display = 'block';
-            document.getElementById('canvasproContent').classList.add('active');
-            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById('btnCanvaspro').classList.add('active');
-        }
-        function showReportApp() {
-            document.getElementById('dukopsContent').style.display = 'none';
-            document.getElementById('absenContent').style.display = 'none';
-            document.getElementById('hanpanganContent').style.display = 'none';
-            document.getElementById('canvasproContent').style.display = 'none';
-            document.getElementById('canvasproContent').classList.remove('active');
-            document.getElementById('reportContent').style.display = 'block';
-            document.getElementById('reportContent').classList.add('active');
-            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById('btnReport').classList.add('active');
-            window.DukopsReportSync?.retry();
-        }
-
-        const origShowDukops = window.showDukops || function() {};
-        window.showDukops = function() {
-            document.getElementById('canvasproContent').style.display = 'none';
-            document.getElementById('canvasproContent').classList.remove('active');
-            document.getElementById('dukopsContent').style.display = 'block';
-            document.getElementById('absenContent').style.display = 'none';
-            document.getElementById('hanpanganContent').style.display = 'none';
-            document.getElementById('reportContent').style.display = 'none';
-            document.getElementById('reportContent').classList.remove('active');
-            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById('btnDukops').classList.add('active');
-            if (typeof origShowDukops === 'function') origShowDukops();
-        };
-        const origShowAbsenTab = window.showAbsenTab || function() {};
-        window.showAbsenTab = function() {
-            document.getElementById('canvasproContent').style.display = 'none';
-            document.getElementById('canvasproContent').classList.remove('active');
-            document.getElementById('dukopsContent').style.display = 'none';
-            document.getElementById('absenContent').style.display = 'block';
-            document.getElementById('hanpanganContent').style.display = 'none';
-            document.getElementById('reportContent').style.display = 'none';
-            document.getElementById('reportContent').classList.remove('active');
-            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById('btnAbsen').classList.add('active');
-            if (typeof origShowAbsenTab === 'function') origShowAbsenTab();
-        };
-        const origShowHanpangan = window.showHanpangan || function() {};
-        window.showHanpangan = function() {
-            document.getElementById('canvasproContent').style.display = 'none';
-            document.getElementById('canvasproContent').classList.remove('active');
-            document.getElementById('dukopsContent').style.display = 'none';
-            document.getElementById('absenContent').style.display = 'none';
-            document.getElementById('hanpanganContent').style.display = 'block';
-            document.getElementById('reportContent').style.display = 'none';
-            document.getElementById('reportContent').classList.remove('active');
-            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById('btnHanpangan').classList.add('active');
-            if (typeof origShowHanpangan === 'function') origShowHanpangan();
-        };
+      window.addEventListener("load", function () {
+        if (typeof window.refreshReportDisplay === "function") window.refreshReportDisplay();
+      });
     </script>
-</body>
+  </head>
+
+  <body>
+    <div class="date-controls" aria-label="Panel laporan">
+      <span id="photo-status" role="status" style="display:none;"></span>
+    </div>
+
+    <button id="upload-txt-button" class="print-button" type="button">📄 Unggah TXT</button>
+    <input id="txt-file-input" type="file" accept=".txt,text/plain" hidden />
+    <button id="clear-draft-button" class="draft-clear-btn" type="button">Draf Baru</button>
+
+    <button id="print-button" class="print-button floating-print-btn" type="button">🖨️ Cetak / Simpan PDF</button>
+
+    <dialog id="selection-warning-dialog" class="photo-source-dialog" aria-labelledby="selection-warning-title">
+      <form method="dialog"><button class="dialog-close" type="submit" aria-label="Tutup">×</button></form>
+      <h2 id="selection-warning-title"></h2>
+      <p id="selection-warning-message"></p>
+      <form method="dialog"><button class="warning-confirm" type="submit"></button></form>
+    </dialog>
+
+    <input id="photo-files-input" type="file" hidden />
+    <input id="budget-text-input" type="file" hidden />
+
+    <main class="document budget-document report-canvas" id="budget-document">
+      <section class="page budget-page budget-page-one">
+        <header class="budget-header">
+          <div class="unit-heading">
+            <strong>KOMANDO DISTRIK MILITER 1609/BULELENG</strong>
+            <strong>KOMANDO RAYON MILITER 1609-05</strong>
+          </div>
+          <div class="budget-attachment">
+            <span>Lampiran : <span class="budget-attachment-code">A</span> (Rincian dukungan anggaran) pada</span>
+            <span>Laplakgiat Dukungan Operasional Babinsa Koramil 1609-05/Sukasada</span>
+            <span>Bulan <span class="budget-attachment-period"></span></span>
+          </div>
+        </header>
+
+        <h1 class="budget-title">
+          RINCIAN DUKUNGAN ANGGARAN<br />
+          KEGIATAN DUKUNGAN OPERASIONAL BABINSA KORAMIL 1609-05/SUKASADA<br />
+          BULAN <span class="budget-title-period"></span>
+        </h1>
+
+        <table class="budget-table" aria-label="Rincian dukungan anggaran halaman satu">
+          <colgroup><col /><col /><col /><col /><col /></colgroup>
+          <thead>
+            <tr>
+              <th>NO</th><th>HARI/TANGGAL</th><th>URAIAN KEGIATAN</th>
+              <th>PENGGUNAAN DANA (RP)</th><th>KETERANGAN</th>
+            </tr>
+            <tr class="budget-column-numbers" aria-hidden="true">
+              <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th>
+            </tr>
+          </thead>
+          <tbody id="budget-rows-first"></tbody>
+        </table>
+      </section>
+
+      <section class="page budget-page budget-page-two">
+        <div class="page-number">2</div>
+        <table class="budget-table" aria-label="Rincian dukungan anggaran halaman dua">
+          <colgroup><col /><col /><col /><col /><col /></colgroup>
+          <thead>
+            <tr class="budget-column-numbers" aria-hidden="true">
+              <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th>
+            </tr>
+          </thead>
+          <tbody id="budget-rows-second"></tbody>
+        </table>
+
+        <footer class="signatures budget-signatures">
+          <div class="signature-block left-signature">
+            <p>Mengetahui,<br />Komandan Koramil 1609-05/Sukasada</p>
+            <div class="signature-space" id="budget-commander-signature-space">
+              <span class="asset-placeholder"></span>
+              <img class="stamp-image" id="budget-unit-stamp-image" alt="Stempel satuan" hidden />
+              <img class="signature-image commander-signature-image" id="budget-commander-signature-image" alt="Tanda tangan Komandan Koramil" hidden />
+              <span class="asset-placeholder signature-placeholder"></span>
+            </div>
+            <strong>I Nyoman Arya Kepakisan</strong>
+            <span>Kapten Inf NRP 3910357550170</span>
+          </div>
+
+          <div class="signature-block right-signature">
+            <p>Sukasada, <span class="signature-date"></span><br />Babinsa Koramil 1609-05/Sukasada,</p>
+            <div class="signature-space babinsa-signature-space" id="budget-babinsa-signature-space"></div>
+            <strong class="babinsa-name"></strong>
+            <span><span class="babinsa-rank"></span> NRP <span class="babinsa-nrp"></span></span>
+          </div>
+        </footer>
+      </section>
+    </main>
+
+    <main class="document report-canvas" id="photo-document">
+      <section class="page page-one">
+        <header class="document-header">
+          <div class="unit-heading">
+            <strong>KOMANDO DISTRIK MILITER 1609/BULELENG</strong>
+            <strong>KOMANDO RAYON MILITER 1609-05</strong>
+          </div>
+          <div class="attachment">
+            <span>Lampiran : <span id="attachment-code">B</span> (Dokumentasi kegiatan Dukungan Operasional Babinsa) pada</span>
+            <span>Laplakgiat Dukungan Operasional Babinsa Koramil 1609-05/Sukasada</span>
+            <span id="attachment-period"></span>
+          </div>
+        </header>
+
+        <h1 class="report-title">
+          DOKUMENTASI KEGIATAN DUKUNGAN OPERASIONAL BABINSA<br />
+          KEGIATAN DUKUNGAN OPERASIONAL BABINSA KORAMIL 1609-05/SUKASADA<br />
+          BULAN <span id="title-period"></span>
+        </h1>
+
+        <div class="photo-grid first-grid" aria-label="Dokumentasi kegiatan 1 sampai 6">
+          <div class="photo-row">
+            <article class="photo-card"><div class="photo-number">1</div><div class="photo-frame"></div></article>
+            <article class="photo-card"><div class="photo-number">2</div><div class="photo-frame"></div></article>
+            <article class="photo-card"><div class="photo-number">3</div><div class="photo-frame"></div></article>
+          </div>
+          <div class="photo-row">
+            <article class="photo-card"><div class="photo-number">4</div><div class="photo-frame"></div></article>
+            <article class="photo-card"><div class="photo-number">5</div><div class="photo-frame"></div></article>
+            <article class="photo-card"><div class="photo-number">6</div><div class="photo-frame"></div></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="page page-two">
+        <div class="page-number">2</div>
+        <div class="photo-grid second-grid" aria-label="Dokumentasi kegiatan 7 sampai 9">
+          <article class="photo-card"><div class="photo-number">7</div><div class="photo-frame"></div></article>
+          <article class="photo-card"><div class="photo-number">8</div><div class="photo-frame"></div></article>
+          <article class="photo-card"><div class="photo-number">9</div><div class="photo-frame"></div></article>
+        </div>
+
+        <footer class="signatures">
+          <div class="signature-block left-signature">
+            <p>Mengetahui,<br />Komandan Koramil 1609-05/Sukasada</p>
+            <div class="signature-space" id="commander-signature-space">
+              <span class="asset-placeholder"></span>
+              <img class="stamp-image" id="unit-stamp-image" alt="Stempel satuan" hidden />
+              <img class="signature-image commander-signature-image" id="commander-signature-image" alt="Tanda tangan Komandan Koramil" hidden />
+              <span class="asset-placeholder signature-placeholder"></span>
+            </div>
+            <strong>I Nyoman Arya Kepakisan</strong>
+            <span>Kapten Inf NRP 3910357550170</span>
+          </div>
+
+          <div class="signature-block right-signature">
+            <p>Sukasada, <span id="signature-date" class="signature-date"></span><br />Babinsa Koramil 1609-05/Sukasada,</p>
+            <div class="signature-space babinsa-signature-space" id="babinsa-signature-space"></div>
+            <strong id="babinsa-name" class="babinsa-name"></strong>
+            <span><span id="babinsa-rank" class="babinsa-rank"></span> NRP <span id="babinsa-nrp" class="babinsa-nrp"></span></span>
+          </div>
+        </footer>
+      </section>
+    </main>
+
+    <script src="data/report-data.js"></script>
+    <script src="zip-reader.js"></script>
+    <script src="script.js"></script>
+    <script src="photo-json.js"></script>
+    <script src="draft-manager.js"></script>
+    <script src="pwa.js"></script>
+  </body>
 </html>
